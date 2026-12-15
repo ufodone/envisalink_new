@@ -96,6 +96,7 @@ class EnvisalinkController:
         self.controller.callback_partition_state_change = (
             self.async_partition_updated_callback
         )
+        self.controller.callback_realtime_cid_event = self.async_realtime_cid_event
 
         LOGGER.debug(
             "Created EnvisalinkController for %s (host=%s port=%r discovery=%r)",
@@ -284,6 +285,17 @@ class EnvisalinkController:
         self._process_state_change(STATE_CHANGE_ZONE_BYPASS, data)
         self._process_state_change(STATE_CHANGE_ZONE, data)
 
+    @callback
+    def async_realtime_cid_event(self, events: list):
+        """Handle realtime Contact ID events."""
+        LOGGER.debug(
+            "Envisalink '%s' sent realtime CID events: %r",
+            self.alarm_name,
+            events,
+        )
+        for event in events:
+            self.realtime_cid_event_callback(event)
+
     @property
     def default_code(self) -> str | None:
         return self._default_code
@@ -291,3 +303,11 @@ class EnvisalinkController:
     @default_code.setter
     def default_code(self, value):
         self._default_code = value
+
+    @property
+    def realtime_cid_event_callback(self):
+        return self._realtime_cid_callback
+
+    @realtime_cid_event_callback.setter
+    def realtime_cid_event_callback(self, value):
+        self._realtime_cid_callback = value

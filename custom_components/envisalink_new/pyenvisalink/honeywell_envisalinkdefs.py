@@ -108,6 +108,7 @@ evl_ResponseTypes = {
         "name": "Realtime CID Event",
         "description": "A system event has happened that is signaled to either the Envisalerts servers or the central monitoring station",  # noqa: E501
         "handler": "realtime_cid_event",
+        "state_change": True,
     },
     "%20" : {
         "type": "system",

@@ -3,7 +3,13 @@ import logging
 import re
 import time
 
-from .const import PROTOCOL_DEBUG, STATE_CHANGE_PARTITION, STATE_CHANGE_ZONE, STATE_CHANGE_ZONE_BYPASS
+from .const import (
+    PROTOCOL_DEBUG,
+    STATE_CHANGE_PARTITION,
+    STATE_CHANGE_REALTIME_CID,
+    STATE_CHANGE_ZONE,
+    STATE_CHANGE_ZONE_BYPASS,
+)
 from .envisalink_base_client import EnvisalinkClient
 from .honeywell_envisalinkdefs import (
     Beep_Flags,
@@ -441,9 +447,14 @@ class HoneywellClient(EnvisalinkClient):
     def handle_realtime_cid_event(self, code, data):
         """Handle when the envisalink sends us an alarm arm/disarm/trigger."""
         eventTypeInt = int(data[0])
-        eventType = evl_CID_Qualifiers[eventTypeInt]
+        eventType = evl_CID_Qualifiers.get(eventTypeInt)
         cidEventInt = int(data[1:4])
-        cidEvent = evl_CID_Events[cidEventInt]
+        cidEvent = evl_CID_Events.get(cidEventInt)
+        if not eventType or not cidEvent:
+            _LOGGER.warning("Realtime CID event received with unrecognized data: qualifier=%d cid=%d",
+                eventTypeInt, cidEventInt)
+            return None
+
         partitionNumber = int(data[4:6])
         zoneOrUser = int(data[6:9])
         if cidEventInt in evl_ArmDisarm_CIDs:
@@ -462,7 +473,15 @@ class HoneywellClient(EnvisalinkClient):
         _LOGGER.debug("Partition is " + str(partitionNumber))
         _LOGGER.debug(cidEvent["type"] + " value is " + str(zoneOrUser))
 
-        return cidEvent
+        event = {
+            "Qualifier": eventTypeInt,
+            "Qualifier Label": eventType,
+            "Contact ID": cidEventInt,
+            "Partition": partitionNumber,
+            "Label": cidEvent["label"],
+            cidEvent["type"].capitalize(): zoneOrUser,
+        }
+        return {STATE_CHANGE_REALTIME_CID: [event]}
 
     def handle_zone_timer_dump(self, code, data):
         # Dumps contain no partition identifiers and the EVL's zone inference is

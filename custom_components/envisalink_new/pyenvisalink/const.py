@@ -2,6 +2,7 @@ import logging
 
 STATE_CHANGE_KEYPAD = "keypad"
 STATE_CHANGE_PARTITION = "partition"
+STATE_CHANGE_REALTIME_CID= "realtime_cid"
 STATE_CHANGE_ZONE = "zone"
 STATE_CHANGE_ZONE_BYPASS = "zone_bypass"
 

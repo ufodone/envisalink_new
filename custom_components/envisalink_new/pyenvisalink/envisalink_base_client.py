@@ -8,6 +8,7 @@ from .const import (
     PROTOCOL_DEBUG,
     STATE_CHANGE_KEYPAD,
     STATE_CHANGE_PARTITION,
+    STATE_CHANGE_REALTIME_CID,
     STATE_CHANGE_ZONE,
     STATE_CHANGE_ZONE_BYPASS,
 )
@@ -389,6 +390,8 @@ class EnvisalinkClient:
                     self._alarmPanel.callback_zone_bypass_state_change(values)
                 elif change_type == STATE_CHANGE_KEYPAD:
                     self._alarmPanel.callback_keypad_update(values)
+                elif change_type == STATE_CHANGE_REALTIME_CID:
+                    self._alarmPanel.callback_realtime_cid_event(values)
                 else:
                     _LOGGER.error("Unhandled state change update: %s: %s", change_type, values)
 
