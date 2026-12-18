@@ -39,6 +39,8 @@ from .pyenvisalink.const import (
 class EnvisalinkController:
     """Controller class for managing interactions with the underlying Envisalink device."""
 
+    _default_code = None
+
     def __init__(
         self,
         hass: HomeAssistant,
