@@ -446,6 +446,7 @@ class HoneywellClient(EnvisalinkClient):
 
     def handle_realtime_cid_event(self, code, data):
         """Handle when the envisalink sends us an alarm arm/disarm/trigger."""
+        partition_updates = None
         eventTypeInt = int(data[0])
         eventType = evl_CID_Qualifiers.get(eventTypeInt)
         cidEventInt = int(data[1:4])
@@ -462,10 +463,12 @@ class HoneywellClient(EnvisalinkClient):
                 self._alarmPanel.alarm_state["partition"][partitionNumber]["status"].update(
                     {"last_disarmed_by_user": zoneOrUser}
                 )
+                partition_updates = [partitionNumber]
             if eventTypeInt == 3:
                 self._alarmPanel.alarm_state["partition"][partitionNumber]["status"].update(
                     {"last_armed_by_user": zoneOrUser}
                 )
+                partition_updates = [partitionNumber]
 
         _LOGGER.debug("Event Type is " + eventType)
         _LOGGER.debug("CID Type is " + cidEvent["type"])
@@ -481,7 +484,11 @@ class HoneywellClient(EnvisalinkClient):
             "Label": cidEvent["label"],
             cidEvent["type"].capitalize(): zoneOrUser,
         }
-        return {STATE_CHANGE_REALTIME_CID: [event]}
+
+        results = {STATE_CHANGE_REALTIME_CID: [event]}
+        if partition_updates:
+            results[STATE_CHANGE_PARTITION] = partition_updates
+        return results
 
     def handle_zone_timer_dump(self, code, data):
         # Dumps contain no partition identifiers and the EVL's zone inference is
