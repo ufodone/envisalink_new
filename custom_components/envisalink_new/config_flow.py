@@ -253,6 +253,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                         HONEYWELL_ARM_MODE_NIGHT_VALUE,
                         HONEYWELL_ARM_MODE_INSTANT_VALUE,
                     ],
+                    custom_value=True,
                     translation_key=CONF_HONEYWELL_ARM_NIGHT_MODE,
                 )
             )

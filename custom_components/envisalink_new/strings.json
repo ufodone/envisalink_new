@@ -96,8 +96,8 @@
     },
     "honeywell_arm_night_mode": {
       "options": {
-        "7": "Instant",
-        "33": "Night Stay"
+        "7": "Instant (7)",
+        "33": "Night Stay (33)"
       }
     },
     "panic_type": {
