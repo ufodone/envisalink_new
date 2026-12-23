@@ -52,3 +52,9 @@ Unlike the old configuration.yaml approach, the integration will create its own 
 This method of configuring the integration is still available but is meant primarily to allow for easy upgrades for people using the original integration. On startup, the integration will look for the presence of the configuration and import it into a config entity. The intent here is that once setup, all your entity names, etc. If you subsequently change the configuration.yaml, the next HA restart will re-sync your changes into the config entity. However, it is recommended that once the initial import has been done and confirmed working that the entries in configuration.yaml are removed.
 
 Because the name of the integration has been changed (for now) to avoid conflict with the official packaged version, you will need to change your `envisalink` heading to `envisalink_new` so that this HACS integration will pick it up.
+
+## Additional Information for Honeywell Vista Panels
+
+For those with Honeywell Vista panels, there is an add-on available to do panel programming via a web browser instead of traditional methods.  It uses this integration under the the hood.  The add-on is not affiliated with this integration.  I don't have a Honeywell panel and so I have not used it myself but it may be of interest to other users.  It can be found here:
+
+[Honeywell Vista Programmer for Home Assistant](https://github.com/MichaelB2018/ha-honeywell-vista-programmer)
