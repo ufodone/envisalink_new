@@ -296,37 +296,16 @@ class HoneywellClient(EnvisalinkClient):
         partition_status = HoneywellClient.get_partition_state(flags, alpha)
         zone_code = HoneywellClient.get_zone_report_type(flags, alpha)
         prior_ready = self._alarmPanel.alarm_state["partition"][partitionNumber]["status"]["ready"]
+        is_partition_status_update = bool(flags.not_used2) and bool(flags.not_used3)
 
-        # Honeywell keeps the armed_away/armed_stay LED flag asserted during the
-        # exit-delay countdown ("You may exit now"), which made HA jump straight to
-        # ARMED_AWAY/ARMED_HOME and skip the ARMING state entirely. get_partition_state()
-        # already detects the countdown as "arming"; surface that as the exit_delay
-        # flag and withhold armed_away/armed_stay until the countdown finishes -- the
-        # same status-dict contract the DSC handler uses (armed_* False + exit_delay
-        # True while arming). Disarm during the countdown is unaffected (separate
-        # command path) and correctly reports arming -> disarmed.
-        is_arming = partition_status == "arming"
-
-        # TODO "armed_bypass" is included in the state below but just passes the bypass flag.
-        # How is that used?
+        # Update fields that appear to be independent of the type of keypad update (partition/zone/etc.)
         self._alarmPanel.alarm_state["partition"][partitionNumber]["status"].update(
             {
-                "alarm": bool(flags.alarm),
-                "alarm_in_memory": bool(flags.alarm_in_memory),
-                "armed_away": bool(flags.armed_away) and not is_arming,
                 "ac_present": bool(flags.ac_present),
-                "armed_bypass": bool(flags.bypass),
                 "chime": bool(flags.chime),
-                "armed_zero_entry_delay": bool(flags.armed_zero_entry_delay),
-                "alarm_fire_zone": bool(flags.alarm_fire_zone),
                 "trouble": bool(flags.system_trouble),
-                "ready": bool(flags.ready),
-                "fire": bool(flags.fire),
-                "armed_stay": bool(flags.armed_stay) and not is_arming,
-                "exit_delay": is_arming,
                 "alpha": alpha,
                 "beep": beep,
-                "armed_night": armed_night,
             }
         )
 
@@ -355,20 +334,36 @@ class HoneywellClient(EnvisalinkClient):
                         bypass_updates.append(zone)
                     del self._bypassedZonePartitions[zone]
 
-        if flags.not_used2 and flags.not_used3:
+        if is_partition_status_update:
             # Keypad update is giving partition status. Battery report applies to system battery
             _LOGGER.debug(
                 f"Keypad update is giving partition {partitionNumber} status. "
                 f"Partition: {partition_status} Zonecode: {zone_code}"
             )
+
+            # TODO "armed_bypass" is included in the state below but just passes the bypass flag.
+            # How is that used?
             self._alarmPanel.alarm_state["partition"][partitionNumber]["status"].update(
-                {"bat_trouble": bool(flags.low_battery)}
+                {
+                    "alarm": bool(flags.alarm),
+                    "alarm_in_memory": bool(flags.alarm_in_memory),
+                    "armed_away": bool(flags.armed_away),
+                    "armed_bypass": bool(flags.bypass),
+                    "armed_zero_entry_delay": bool(flags.armed_zero_entry_delay),
+                    "alarm_fire_zone": bool(flags.alarm_fire_zone),
+                    "ready": bool(flags.ready),
+                    "fire": bool(flags.fire),
+                    "armed_stay": bool(flags.armed_stay),
+                    "armed_night": armed_night,
+                    "exit_delay": False,
+                    "bat_trouble": bool(flags.low_battery),
+                }
             )
 
-        elif (partition_status == "arming") and (zone_code == "notready"):
-            # Keypad is counting down. Nothing to do
-            # TODO Add entry_delay to %00 update handler
+        elif (partition_status == "arming") and not bool(flags.ready):
+            # Keypad is counting down. Assert the exit_delay status
             _LOGGER.debug(f"Keypad is counting down to arm partition {partitionNumber}.")
+            self._alarmPanel.alarm_state["partition"][partitionNumber]["status"]["exit_delay"] = True
 
         elif user_zone_field is not None:
             # Keypad is giving zone status. Update zone status and check zone timers
@@ -556,3 +551,4 @@ class HoneywellClient(EnvisalinkClient):
         """Handle when the envisalink sends a debug message indicating that it received
         a malformed message from the panel."""
         _LOGGER.debug(f'EVL received a malformed message from the panel; code={code} data={data}')
+
