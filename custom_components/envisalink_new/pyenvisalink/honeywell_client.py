@@ -294,17 +294,10 @@ class HoneywellClient(EnvisalinkClient):
         ] = False
 
         partition_status = HoneywellClient.get_partition_state(flags, alpha)
-        zone_code = HoneywellClient.get_zone_report_type(flags, alpha)
-        # A Spanish keypad sends a generic ANULA prompt before its numbered report.
-        if (
-            zone_code in ("unknown", "notready")
-            and flags.bypass
-            and user_zone_field is not None
-            and user_zone_field > 0
-            and user_zone_field in self._alarmPanel.alarm_state["zone"]
-            and alpha.upper().split()[:2] == ["ANULA", f"{user_zone_field:02d}"]
-        ):
-            zone_code = "bypass"
+        # Only pass a configured zone to the display classifier.
+        zones = self._alarmPanel.alarm_state["zone"]
+        known_zone = user_zone_field if user_zone_field in zones else None
+        zone_code = HoneywellClient.get_zone_report_type(flags, alpha, known_zone)
         prior_ready = self._alarmPanel.alarm_state["partition"][partitionNumber]["status"]["ready"]
 
         # Honeywell keeps the armed_away/armed_stay LED flag asserted during the
@@ -551,7 +544,7 @@ class HoneywellClient(EnvisalinkClient):
         else:
             return "unknown"
 
-    def get_zone_report_type(flags, alpha):
+    def get_zone_report_type(flags, alpha, known_zone=None):
         if bool(flags.alarm) or bool(flags.alarm_fire_zone) or bool(flags.fire):
             return "alarm"
         elif bool(flags.alarm_in_memory):
@@ -561,6 +554,14 @@ class HoneywellClient(EnvisalinkClient):
         elif bool(flags.low_battery):
             return "battery"
         elif bool(flags.bypass) and (alpha.find("BYPAS") != -1):
+            return "bypass"
+        # The Spanish ANULA prompt alone does not identify a bypassed zone.
+        elif (
+            flags.bypass
+            and known_zone is not None
+            and known_zone > 0
+            and alpha.upper().split()[:2] == ["ANULA", f"{known_zone:02d}"]
+        ):
             return "bypass"
         elif not bool(flags.ready):
             return "notready"

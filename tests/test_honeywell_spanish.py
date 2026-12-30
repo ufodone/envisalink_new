@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 from pyenvisalink.const import STATE_CHANGE_ZONE_BYPASS
 from pyenvisalink.honeywell_client import HoneywellClient
+from pyenvisalink.honeywell_envisalinkdefs import IconLED_Flags
 
 
 class SpanishKeypadTest(unittest.IsolatedAsyncioTestCase):
@@ -13,27 +14,32 @@ class SpanishKeypadTest(unittest.IsolatedAsyncioTestCase):
             zone: {"status": {"open": False, "fault": False}, "bypassed": False}
             for zone in (7, 8)
         }
-        panel = SimpleNamespace(alarm_state={
-            "partition": {p: {"status": {"ready": True}} for p in (1, 2)},
-            "zone": self.zones,
-        })
+        panel = SimpleNamespace(
+            alarm_state={
+                "partition": {p: {"status": {"ready": True}} for p in (1, 2)},
+                "zone": self.zones,
+            }
+        )
         self.status = panel.alarm_state["partition"][1]["status"]
         self.client = HoneywellClient(panel)
 
     def keypad(self, text, flags="1010", field="007", partition=1):
         # 0x1000 = ready, 0x0010 = bypass
         data = f"{partition:02d},{flags},{field},00,{text}"
-        return self.client.handle_keypad_update("%00", data).get(STATE_CHANGE_ZONE_BYPASS, [])
+        changes = self.client.handle_keypad_update("%00", data)
+        return changes.get(STATE_CHANGE_ZONE_BYPASS, [])
 
     def test_numbered_report_and_partition_specific_restore(self):
         self.assertEqual(self.keypad("ANULA"), [])
         self.assertEqual(self.keypad("ANULA 07"), [7])
         self.assertTrue(self.zones[7]["bypassed"])
         self.assertFalse(self.zones[8]["bypassed"])
-        self.assertEqual(self.keypad("READY", "1000", partition=2), [])
-        self.assertTrue(self.zones[7]["bypassed"])
+        self.assertEqual(self.keypad("ANULA 08", field="008", partition=2), [8])
         self.assertEqual(self.keypad("READY", "1000"), [7])
         self.assertFalse(self.zones[7]["bypassed"])
+        self.assertTrue(self.zones[8]["bypassed"])
+        self.assertEqual(self.keypad("READY", "1000", partition=2), [8])
+        self.assertFalse(self.zones[8]["bypassed"])
 
     def test_not_ready_report_is_not_a_fault(self):
         self.assertEqual(self.keypad("  Anula   07  ZONE", "0010"), [7])
@@ -63,6 +69,14 @@ class SpanishKeypadTest(unittest.IsolatedAsyncioTestCase):
     def test_english_still_works(self):
         self.assertEqual(self.keypad("BYPASS 07"), [7])
 
+    def test_classifier_without_zone_keeps_english_behavior(self):
+        flags = IconLED_Flags()
+        flags.asShort = 0x1010
+        classify = HoneywellClient.get_zone_report_type
+        self.assertEqual(classify(flags, "BYPAS 07"), "bypass")
+        self.assertEqual(classify(flags, "ANULA 07"), "unknown")
+        self.assertEqual(classify(flags, "ANULA 07", 7), "bypass")
+
     def test_spanish_exit_delay_then_armed(self):
         # Partition reports with away, or stay plus zero entry delay.
         for flags, text, armed in (
@@ -77,6 +91,14 @@ class SpanishKeypadTest(unittest.IsolatedAsyncioTestCase):
                 self.keypad(text.removesuffix("PuedeSalir"), flags, "000")
                 self.assertFalse(self.status["exit_delay"])
                 self.assertTrue(self.status[armed])
+
+    def test_cancel_during_exit_delay(self):
+        self.keypad("ARMADO**TOTAL** PuedeSalir", "0C04", "000")
+        self.assertTrue(self.status["exit_delay"])
+        self.keypad("READY", "1C00", "000")
+        self.assertFalse(self.status["exit_delay"])
+        self.assertFalse(self.status["armed_away"])
+        self.assertTrue(self.status["ready"])
 
     def test_exit_text_does_not_override_alarms_or_unrelated_displays(self):
         text = "ARMADO**TOTAL** PuedeSalir"
