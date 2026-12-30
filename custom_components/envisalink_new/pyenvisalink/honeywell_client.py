@@ -295,6 +295,16 @@ class HoneywellClient(EnvisalinkClient):
 
         partition_status = HoneywellClient.get_partition_state(flags, alpha)
         zone_code = HoneywellClient.get_zone_report_type(flags, alpha)
+        # A Spanish keypad sends a generic ANULA prompt before its numbered report.
+        if (
+            zone_code in ("unknown", "notready")
+            and flags.bypass
+            and user_zone_field is not None
+            and user_zone_field > 0
+            and user_zone_field in self._alarmPanel.alarm_state["zone"]
+            and alpha.upper().split()[:2] == ["ANULA", f"{user_zone_field:02d}"]
+        ):
+            zone_code = "bypass"
         prior_ready = self._alarmPanel.alarm_state["partition"][partitionNumber]["status"]["ready"]
 
         # Honeywell keeps the armed_away/armed_stay LED flag asserted during the
@@ -520,6 +530,11 @@ class HoneywellClient(EnvisalinkClient):
         elif alpha.find("You may exit now") != -1:
             return "arming"
         elif alpha.find("May Exit Now") != -1:
+            return "arming"
+        elif (flags.armed_away or flags.armed_stay) and alpha.strip().upper() in (
+            "ARMADO**TOTAL** PUEDESALIR",
+            "ARMADO *INSTANT*PUEDESALIR",
+        ):
             return "arming"
         elif bool(flags.armed_stay) and bool(flags.armed_zero_entry_delay):
             return "armedinstant"
