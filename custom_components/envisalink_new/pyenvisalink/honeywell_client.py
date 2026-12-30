@@ -521,6 +521,8 @@ class HoneywellClient(EnvisalinkClient):
             return "arming"
         elif alpha.find("May Exit Now") != -1:
             return "arming"
+        elif alpha.find("PuedeSalir") != -1:
+            return "arming"
         elif bool(flags.armed_stay) and bool(flags.armed_zero_entry_delay):
             return "armedinstant"
         elif bool(flags.armed_away) and bool(flags.armed_zero_entry_delay):
@@ -545,7 +547,9 @@ class HoneywellClient(EnvisalinkClient):
             return "tamper"
         elif bool(flags.low_battery):
             return "battery"
-        elif bool(flags.bypass) and (alpha.find("BYPAS") != -1):
+        elif bool(flags.bypass) and (
+            alpha.find("BYPAS") != -1 or alpha.rstrip().find("ANULA ") != -1
+        ):
             return "bypass"
         elif not bool(flags.ready):
             return "notready"
