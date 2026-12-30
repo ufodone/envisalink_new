@@ -294,10 +294,7 @@ class HoneywellClient(EnvisalinkClient):
         ] = False
 
         partition_status = HoneywellClient.get_partition_state(flags, alpha)
-        # Only pass a configured zone to the display classifier.
-        zones = self._alarmPanel.alarm_state["zone"]
-        known_zone = user_zone_field if user_zone_field in zones else None
-        zone_code = HoneywellClient.get_zone_report_type(flags, alpha, known_zone)
+        zone_code = HoneywellClient.get_zone_report_type(flags, alpha)
         prior_ready = self._alarmPanel.alarm_state["partition"][partitionNumber]["status"]["ready"]
 
         # Honeywell keeps the armed_away/armed_stay LED flag asserted during the
@@ -524,10 +521,7 @@ class HoneywellClient(EnvisalinkClient):
             return "arming"
         elif alpha.find("May Exit Now") != -1:
             return "arming"
-        elif (flags.armed_away or flags.armed_stay) and alpha.strip().upper() in (
-            "ARMADO**TOTAL** PUEDESALIR",
-            "ARMADO *INSTANT*PUEDESALIR",
-        ):
+        elif alpha.find("PuedeSalir") != -1:
             return "arming"
         elif bool(flags.armed_stay) and bool(flags.armed_zero_entry_delay):
             return "armedinstant"
@@ -544,7 +538,7 @@ class HoneywellClient(EnvisalinkClient):
         else:
             return "unknown"
 
-    def get_zone_report_type(flags, alpha, known_zone=None):
+    def get_zone_report_type(flags, alpha):
         if bool(flags.alarm) or bool(flags.alarm_fire_zone) or bool(flags.fire):
             return "alarm"
         elif bool(flags.alarm_in_memory):
@@ -553,14 +547,8 @@ class HoneywellClient(EnvisalinkClient):
             return "tamper"
         elif bool(flags.low_battery):
             return "battery"
-        elif bool(flags.bypass) and (alpha.find("BYPAS") != -1):
-            return "bypass"
-        # The Spanish ANULA prompt alone does not identify a bypassed zone.
-        elif (
-            flags.bypass
-            and known_zone is not None
-            and known_zone > 0
-            and alpha.upper().split()[:2] == ["ANULA", f"{known_zone:02d}"]
+        elif bool(flags.bypass) and (
+            alpha.find("BYPAS") != -1 or alpha.rstrip().find("ANULA ") != -1
         ):
             return "bypass"
         elif not bool(flags.ready):
